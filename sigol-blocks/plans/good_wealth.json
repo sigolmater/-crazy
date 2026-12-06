@@ -1,0 +1,12 @@
+{
+  "판": "선한 수익화",
+  "블록": [
+    "examples.good_wealth:봉인",
+    "examples.good_wealth:긴급나눔",
+    "examples.good_wealth:언약배분",
+    "examples.good_wealth:출처확인"
+  ],
+  "예비": {
+    "긴급나눔": ["examples.good_wealth:긴급나눔_급한곳먼저"]
+  }
+}
