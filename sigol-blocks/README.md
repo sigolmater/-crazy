@@ -45,7 +45,7 @@ L0 HMAC 가림 → L1 초성·L2 중성·L3 종성 열쇠별 순서표 → L4 �
 
 ## 실행
 ```
-python3 -m unittest discover -s tests -t .   # 36개 시험
+python3 -m unittest discover -s tests -t .   # 43개 시험
 python3 -c "from blocks import build; print(build('plans/good_wealth.json').map())"
 ```
 
