@@ -1,0 +1,219 @@
+<title>FOR-X 성능점검</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a field inspector's legal record, sober and exact
+   IDEA the ruled inspection ledger an engineer signs: one row per item, verdict in the margin
+   PICTURE the live ledger table itself, with a verdict ribbon (적합/주의/부적합) above it
+   COLOUR stone ground, black ink, brick red for 부적합, ochre for 주의, green-black for 적합
+   TYPE Schibsted Grotesk 700 titles + Schibsted Grotesk text
+   LAYOUT laptop: title+site facts left, verdict ribbon right; ledger full width; actions below. phone: stacked, ledger rows become cards */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#fff,#211e1b);--ink:light-dark(#141210,#ece8e2);--mute:light-dark(#5d5750,#a39b91);--rule:light-dark(#cfc9c1,#3a3530);--bad:light-dark(#c8371e,#ff6a4d);--warn:light-dark(#9a6a00,#e2b043);--ok:light-dark(#1f5a3a,#5fc28d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(22px,3.5vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.4vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 6px;font-weight:700}
+h2{font-size:22px;margin:0 0 10px;letter-spacing:-.01em}
+.top{display:grid;gap:24px;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:end}
+.sub{color:var(--mute);margin:0 0 14px;max-width:62ch}
+.site{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:10px 14px}
+label{display:block;font-size:13px;color:var(--mute)}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:8px 10px;width:100%}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--ink);outline-offset:1px}
+.ribbon{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:3px solid var(--ink)}
+.ribbon div{padding:12px 4px 4px}
+.ribbon b{display:block;font-size:clamp(40px,6vw,64px);line-height:1;font-variant-numeric:tabular-nums}
+.ribbon span{font-size:14px}
+.r-ok b{color:var(--ok)}.r-warn b{color:var(--warn)}.r-bad b{color:var(--bad)}
+.bar{display:flex;height:10px;margin-top:10px;border-radius:2px;overflow:hidden;background:var(--rule)}
+.bar i{display:block;height:100%}
+.verdict{margin-top:12px;font-size:17px;font-weight:500}
+.ledger{background:var(--panel);border:1px solid var(--rule);border-radius:8px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--mute);font-weight:500;padding:10px 8px;border-bottom:2px solid var(--ink)}
+td{padding:8px;border-bottom:1px solid var(--rule);vertical-align:middle}
+tr.cat td{background:color-mix(in srgb,var(--bg) 60%,var(--panel));font-weight:700;padding-top:12px}
+td input,td select{padding:6px 8px;max-width:9em}
+.num{white-space:nowrap;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;min-width:4.2em;text-align:center;font-weight:700;font-size:14px;padding:3px 8px;border-radius:4px;color:#fff;white-space:nowrap}
+.t-ok{background:var(--ok)}.t-warn{background:var(--warn)}.t-bad{background:var(--bad)}.t-none{background:var(--rule);color:var(--ink)}
+.row2{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;margin-top:24px}
+.panel{background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:16px}
+ol{margin:0;padding-left:1.2em}ol li{margin-bottom:8px}
+.due{font-size:clamp(28px,3.4vw,40px);font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+button{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border-radius:6px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+button.ghost{background:transparent;color:var(--ink)}
+button:hover{opacity:.88}button:active{transform:translateY(1px)}
+.note{font-size:13px;color:var(--mute);margin-top:10px}
+.msg{font-size:14px;margin-top:8px;min-height:1.4em}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.5 ui-monospace,Menlo,monospace;background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:14px;max-height:420px;overflow:auto}
+@media(max-width:860px){.top,.row2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:14px}thead{display:none}tr.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;padding:10px 8px;border-bottom:1px solid var(--rule)}tr.item td{border:0;padding:0}tr.item td.nm{grid-column:1/-1;font-weight:500}tr.item td::before{content:attr(data-l);display:block;font-size:12px;color:var(--mute)}tr.cat{display:block}tr.cat td{display:block}td input,td select{max-width:none}}
+</style>
+
+<div class="band"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1>기계설비 성능점검 기록</h1>
+      <p class="sub">측정값을 넣으면 판정과 조치의견이 바로 나옵니다. 기준값은 설계도서와 유지관리기준에서 옮겨 적습니다.</p>
+      <div class="site">
+        <div><label for="s_name">건물명</label><input id="s_name"></div>
+        <div><label for="s_addr">소재지</label><input id="s_addr"></div>
+        <div><label for="s_date">점검일</label><input id="s_date" type="date"></div>
+        <div><label for="s_who">점검자</label><input id="s_who"></div>
+      </div>
+    </div>
+    <div>
+      <div class="ribbon">
+        <div class="r-ok"><b id="n_ok">0</b><span>적합</span></div>
+        <div class="r-warn"><b id="n_warn">0</b><span>주의</span></div>
+        <div class="r-bad"><b id="n_bad">0</b><span>부적합</span></div>
+      </div>
+      <div class="bar" id="bar"></div>
+      <div class="verdict" id="verdict"></div>
+    </div>
+  </div>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap">
+  <div class="ledger">
+    <table>
+      <thead><tr><th>점검 항목</th><th>측정값</th><th>기준</th><th>단위</th><th>판정</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+  <div class="note"><label for="tol" style="display:inline">주의 폭</label> <input id="tol" type="number" min="0" max="50" step="1" style="width:5em;display:inline-block"> % — 기준에 이만큼 가까우면 '주의'로 표시합니다. 예시 값은 회색 안내용이며 실제 점검값으로 바꿔 넣으십시오.</div>
+
+  <div class="row2">
+    <div class="panel">
+      <h2>조치의견</h2>
+      <ol id="actions"></ol>
+    </div>
+    <div class="panel">
+      <h2>다음 성능점검 기한</h2>
+      <div class="due" id="due">—</div>
+      <p class="note">점검일로부터 1년. 결과보고서는 작성 후 5년 보존해야 합니다(기계설비 유지관리기준).</p>
+      <div class="btns">
+        <button id="b_report">보고서 글 만들기</button>
+        <button class="ghost" id="b_copy">복사</button>
+        <button class="ghost" id="b_reset">새 점검</button>
+      </div>
+      <div class="msg" id="msg" role="status"></div>
+    </div>
+  </div>
+  <pre id="report" hidden></pre>
+  <p class="note">이 기록지는 현장 실측 정리용입니다. 관할 지자체에 내는 법정 별지 서식과 같은지는 제출 전에 확인하십시오.</p>
+</div></div>
+
+<script>
+{
+const ITEMS=[
+ {c:"열원 설비",id:"boiler_eff",n:"보일러 가동 효율",u:"%",t:"num",dir:">=",ex:84,crit:86,act:"보일러 연소 조정과 열교환기 청소 후 재측정"},
+ {c:"열원 설비",id:"flue_t",n:"배기가스 온도",u:"℃",t:"num",dir:"<=",ex:205,crit:220,act:"배기가스 온도 과다: 전열면 오염 점검"},
+ {c:"열원 설비",id:"refrig",n:"냉매 누설",t:"okbad",ok:"없음",bad:"있음",ex:"ok",act:"냉매 누설 부위 확인, 보충 및 수리"},
+ {c:"공기조화 설비",id:"ahu_q",n:"AHU 덕트 풍량",u:"m³/h",t:"num",dir:">=",ex:11200,crit:12000,act:"풍량 부족: 댐퍼 개도와 덕트 누기 점검"},
+ {c:"공기조화 설비",id:"filter_dp",n:"필터 차압",u:"Pa",t:"num",dir:"<=",ex:265,crit:250,act:"필터 차압 기준 초과: 필터 교체"},
+ {c:"공기조화 설비",id:"belt",n:"팬 벨트 장력",t:"okbad",ok:"양호",bad:"불량",ex:"ok",act:"팬 벨트 장력 조정 또는 교체"},
+ {c:"환기 설비",id:"vent_q",n:"실내 환기량",u:"m³/h",t:"num",dir:">=",ex:3100,crit:3000,act:"환기량 부족: 급배기 팬과 필터 점검"},
+ {c:"환기 설비",id:"damper",n:"외기 댐퍼 연동",t:"okbad",ok:"정상",bad:"이상",ex:"ok",act:"댐퍼 연동 시퀀스와 액추에이터 점검"},
+ {c:"배관 및 펌프",id:"pump_v",n:"순환펌프 진동",u:"mm/s",t:"num",dir:"<=",ex:6.8,crit:7.1,act:"진동 증가: 베어링·정렬 점검, 추이 기록"},
+ {c:"배관 및 펌프",id:"leak",n:"배관 누수",t:"okbad",ok:"없음",bad:"있음",ex:"ok",act:"누수 부위 보수"},
+ {c:"배관 및 펌프",id:"insul",n:"보온재 상태",t:"okbad",ok:"양호",bad:"훼손",ex:"bad",act:"훼손된 보온재 교체"}
+];
+const KEY="forx-inspection-v1";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const SAMPLE={site:{s_name:"예시 ○○중학교",s_addr:"경남 밀양시",s_date:today(),s_who:"예시 점검자"},tol:5,v:Object.fromEntries(ITEMS.map(i=>[i.id,{m:i.ex,k:i.crit}]))};
+let st;
+try{st=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!st||!st.v)st=JSON.parse(JSON.stringify(SAMPLE));
+
+function judge(i,v){
+  if(i.t==="okbad")return v.m==="ok"?"ok":v.m==="bad"?"bad":"none";
+  const m=parseFloat(v.m),k=parseFloat(v.k),tol=(parseFloat(st.tol)||0)/100;
+  if(!isFinite(m)||!isFinite(k))return"none";
+  const pass=i.dir===">="?m>=k:m<=k;
+  if(!pass)return"bad";
+  const near=i.dir===">="?m<k*(1+tol):m>k*(1-tol);
+  return near?"warn":"ok";
+}
+const LBL={ok:"적합",warn:"주의",bad:"부적합",none:"미입력"};
+
+function rows(){
+  let html="",last="";
+  for(const i of ITEMS){
+    if(i.c!==last){html+=`<tr class="cat"><td colspan="5">${esc(i.c)}</td></tr>`;last=i.c}
+    const v=st.v[i.id]||{};
+    const meas=i.t==="num"
+      ?`<input id="m_${i.id}" type="number" step="any" inputmode="decimal" value="${esc(v.m??"")}">`
+      :`<select id="m_${i.id}"><option value="">선택</option><option value="ok"${v.m==="ok"?" selected":""}>${esc(i.ok)}</option><option value="bad"${v.m==="bad"?" selected":""}>${esc(i.bad)}</option></select>`;
+    const crit=i.t==="num"?`<span class="num">${i.dir==="<="?"≤":"≥"}</span> <input id="k_${i.id}" type="number" step="any" inputmode="decimal" value="${esc(v.k??"")}">`:`<span class="num">${esc(i.ok)}</span>`;
+    html+=`<tr class="item"><td class="nm" data-l="">${esc(i.n)}</td><td data-l="측정값">${meas}</td><td data-l="기준">${crit}</td><td data-l="단위" class="num">${esc(i.u||"")}</td><td data-l="판정"><span class="tag" id="j_${i.id}"></span></td></tr>`;
+  }
+  $("rows").innerHTML=html;
+}
+
+function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
+
+function update(){
+  const n={ok:0,warn:0,bad:0,none:0},acts=[];
+  for(const i of ITEMS){
+    const r=judge(i,st.v[i.id]||{});n[r]++;
+    const t=$("j_"+i.id);t.textContent=LBL[r];t.className="tag t-"+r;
+    if(r==="bad")acts.push(`<li><b>${esc(i.n)}</b> — ${esc(i.act)}</li>`);
+    if(r==="warn")acts.push(`<li><b>${esc(i.n)}</b> — 기준 근접: 다음 점검 전 추이 관찰</li>`);
+  }
+  $("n_ok").textContent=n.ok;$("n_warn").textContent=n.warn;$("n_bad").textContent=n.bad;
+  const tot=ITEMS.length;
+  $("bar").innerHTML=["ok","warn","bad"].map(k=>`<i style="width:${n[k]/tot*100}%;background:var(--${k})"></i>`).join("");
+  $("verdict").textContent=n.none?`${n.none}개 항목 미입력`:n.bad?`부적합 ${n.bad}건 — 조치 후 재점검 필요`:n.warn?"전 항목 기준 충족, 주의 항목 관찰":"전 항목 적합";
+  $("actions").innerHTML=acts.length?acts.join(""):"<li>조치가 필요한 항목이 없습니다.</li>";
+  const d=st.site.s_date;
+  if(d){const [y,mo,da]=d.split("-").map(Number);const nx=new Date(y+1,mo-1,da);$("due").textContent=`${nx.getFullYear()}. ${nx.getMonth()+1}. ${nx.getDate()}.`}else $("due").textContent="—";
+  save();
+}
+
+function bind(){
+  for(const k of Object.keys(st.site)){const el=$(k);el.value=st.site[k]||"";el.oninput=()=>{st.site[k]=el.value;update()}}
+  $("tol").value=st.tol;$("tol").oninput=e=>{st.tol=e.target.value;update()};
+  for(const i of ITEMS){
+    const m=$("m_"+i.id),k=$("k_"+i.id);
+    st.v[i.id]=st.v[i.id]||{};
+    m.oninput=m.onchange=()=>{st.v[i.id].m=m.value;update()};
+    if(k)k.oninput=()=>{st.v[i.id].k=k.value;update()};
+  }
+}
+
+function reportText(){
+  const s=st.site,L=[];
+  L.push("기계설비 성능점검 기록",`건물명: ${s.s_name}`,`소재지: ${s.s_addr}`,`점검일: ${s.s_date}`,`점검자: ${s.s_who}`,"");
+  let last="";
+  for(const i of ITEMS){
+    if(i.c!==last){L.push(`[${i.c}]`);last=i.c}
+    const v=st.v[i.id]||{},r=judge(i,v);
+    const mv=i.t==="num"?`${v.m??""} ${i.u} (기준 ${i.dir==="<="?"≤":"≥"} ${v.k??""})`:(v.m==="ok"?i.ok:v.m==="bad"?i.bad:"");
+    L.push(`- ${i.n}: ${mv} → ${LBL[r]}`);
+  }
+  L.push("","조치의견:");
+  document.querySelectorAll("#actions li").forEach((li,x)=>L.push(`${x+1}. ${li.textContent}`));
+  L.push("",`다음 성능점검 기한: ${$("due").textContent}`);
+  return L.join("\n");
+}
+
+$("b_report").onclick=()=>{const p=$("report");p.textContent=reportText();p.hidden=false;$("msg").textContent="아래에 보고서 글을 만들었습니다."};
+$("b_copy").onclick=async()=>{try{await navigator.clipboard.writeText(reportText());$("msg").textContent="보고서 글을 복사했습니다."}catch(e){$("msg").textContent="복사가 막혀 있습니다. '보고서 글 만들기'로 띄운 뒤 직접 선택해 주십시오."}};
+$("b_reset").onclick=()=>{
+  if($("b_reset").dataset.arm!=="1"){$("b_reset").dataset.arm="1";$("b_reset").textContent="한 번 더 누르면 비웁니다";return}
+  $("b_reset").dataset.arm="";$("b_reset").textContent="새 점검";
+  st={site:{s_name:"",s_addr:"",s_date:today(),s_who:""},tol:5,v:{}};
+  rows();bind();update();$("report").hidden=true;$("msg").textContent="새 점검지를 열었습니다.";
+};
+
+rows();bind();update();
+}
+</script>
